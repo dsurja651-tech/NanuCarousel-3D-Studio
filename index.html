@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NanuCarousel 3D Studio — 100 Pro Variants</title>
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
 </head>
 <body>
   <div class="app">
@@ -134,11 +134,68 @@
     </footer>
   </div>
 
+  <div id="trimModal" class="trim-modal" hidden role="dialog" aria-modal="true" aria-labelledby="trimTitle">
+    <div class="trim-card">
+      <div class="trim-head">
+        <div>
+          <b id="trimTitle">✂ Trim Video Clip</b>
+          <small id="trimFileName">video.mp4</small>
+        </div>
+        <div class="trim-head-right">
+          <span class="trim-qbadge" id="trimQueueBadge" hidden>1 / 1</span>
+          <button class="icon-btn" id="trimCloseBtn" title="Cancel">×</button>
+        </div>
+      </div>
+
+      <div class="trim-stage">
+        <video id="trimVideo" muted playsinline preload="auto"></video>
+      </div>
+
+      <div class="trim-timeline">
+        <div class="trim-track" id="trimTrack" title="Click or drag to scrub video">
+          <div class="trim-sel" id="trimSel"></div>
+          <div class="trim-playhead" id="trimPlayhead"></div>
+        </div>
+        <div class="trim-times">
+          <span id="trimCurLabel">0.0s</span>
+          <span class="trim-sel-len" id="trimLenLabel">Selected: 0.0s</span>
+          <span id="trimDurLabel">0.0s</span>
+        </div>
+      </div>
+
+      <div class="trim-scrub-row">
+        <button class="icon-btn" id="trimPlayBtn" title="Play / Pause selected range">⏸</button>
+        <button class="chip trim-set-btn" id="trimSetInBtn" title="Set start point to current frame">↦ Set In</button>
+        <button class="chip trim-set-btn" id="trimSetOutBtn" title="Set end point to current frame">Set Out ↤</button>
+        <button class="chip trim-set-btn" id="trimReplayBtn" title="Preview selected trim from start">↺ Replay</button>
+      </div>
+
+      <div class="trim-sliders">
+        <div class="trim-row">
+          <label for="trimStartRange">Start (In)</label>
+          <input type="range" id="trimStartRange" min="0" max="1" step="0.05" value="0">
+          <input type="number" id="trimStartNum" min="0" max="1" step="0.1" value="0">
+        </div>
+        <div class="trim-row">
+          <label for="trimEndRange">End (Out)</label>
+          <input type="range" id="trimEndRange" min="0" max="1" step="0.05" value="1">
+          <input type="number" id="trimEndNum" min="0" max="1" step="0.1" value="1">
+        </div>
+      </div>
+
+      <div class="trim-actions">
+        <button class="btn sec" id="trimCancelBtn">Cancel</button>
+        <button class="btn sec" id="trimFullBtn">Use Full</button>
+        <button class="btn primary" id="trimSaveBtn">Add to Carousel</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast"></div>
 
   <script src="./vendor/three.min.js"></script>
   <script src="./js/cep.js"></script>
   <script src="./js/presets.js?v=4"></script>
-  <script src="./js/app.js?v=6"></script>
+  <script src="./js/app.js?v=8"></script>
 </body>
 </html>

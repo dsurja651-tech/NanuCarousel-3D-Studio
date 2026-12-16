@@ -4,9 +4,25 @@
 > Created & Copyright © 2026 **Nanu Panda (`@dsurja651-tech`)** • [YouTube @NANU-PANDA](https://youtube.com/@NANU-PANDA)
 
 ![Platform](https://img.shields.io/badge/Adobe-Premiere%20Pro%20%26%20After%20Effects-8B5CF6)
-![OS](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20(M1--M4%20Pro)-06B6D4)
+![OS](https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20(Intel%20%26%20All%20Apple%20Silicon)-06B6D4)
 ![Presets](https://img.shields.io/badge/Presets-115%20(15%20Pro%20%2B%20100%20Library)-FACC15)
 ![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-EF4444)
+
+---
+
+## Live 3D Motion Demo
+
+![NanuCarousel 3D Studio Motion Demo](./assets/demo.gif)
+
+> **▶ Watch crisp HD motion demo:** [Download / View `demo.mp4`](./assets/demo.mp4)
+
+<details>
+<summary><b>📸 View Adobe Premiere Pro / After Effects Panel UI (with Video Trim Badge)</b></summary>
+
+<p align="center">
+  <img src="./assets/ui-preview.png" alt="NanuCarousel 3D Studio Panel UI" width="380" />
+</p>
+</details>
 
 ---
 
@@ -16,10 +32,10 @@
   - **World Pro Editors Playlist (15 Signature Styles):** Apple Keynote Flow, Documentary Hook, Creator Orbit Hook, Streaming Title Wall, Luxury Product Spin, Sneaker Drop Snap, Music Video Gyro, Podcast Guest Wheel, IMAX Intro Tunnel, Lookbook Card Fan, Sports Highlight Vortex, 3D Globe Showcase, App Promo Deck, Concert LED Panorama, Infinity Brand Loop.
   - **Pro 3D Presets Library (100 Variants × 10 Categories):** Orbit & Rings, Cover Flow, Reels & Hero, Helix & Spiral, Vertical, Sphere & Drum, Dual & Gyro, Tunnel & Depth, Panorama Wall, Infinity & Pro — with Search bar, Category tabs, and `Random` preset button.
 - **20 Real 3D Geometry Engines** — `orbit`, `tilt`, `ferris`, `hero`, `helix`, `coverflow`, `stack`, `fan`, `cylinder`, `sphere`, `double_ring`, `cross`, `tunnel`, `v_corridor`, `staircase`, `ribbon`, `pendulum_arc`, `dome`, `grid_wave`, `showcase_depth`.
-- **Live Video & Image Cards** — Drop **PNG, JPG, WebP, MP4, WebM, MOV** directly into the 3D viewport or use the native Adobe CEP file picker. Videos play live inside rounded neon/gold/glass/cinema-bordered 3D cards and seek frame-accurately during export.
+- **Live Video & Image Cards + Built-In Video Trimmer (In / Out)** — Drop **PNG, JPG, WebP, MP4, WebM, MOV** directly into the 3D viewport or use the native Adobe CEP file picker. When adding a video, the **Trim Video Modal** automatically opens so you can pick the exact **Start (In)** and **End (Out)** segment with live preview, clickable timeline scrubbing, `Set In` / `Set Out` buttons, and `Use Full` shortcut. Click **`✂`** on any video chip to re-trim anytime — both live 3D playback and final Turbo exports lock cleanly to your selected segment.
 - **Turbo Direct Raw-RGBA Export Engine** — Streams `gl.readPixels()` directly into `ffmpeg` stdin (**0 PNG encoding, 0 Base64, 0 temp files**), exporting:
   - **Transparent Alpha ProRes 4444 (`.mov`)** straight onto the active Premiere Pro / After Effects playhead (`1080×1920`, `1920×1080`, `1080×1080`).
-  - **H.264 (`.mp4`)** using **Apple VideoToolbox (`h264_videotoolbox`)** on macOS (M1–M4 Pro) or fast multi-threaded `libx264 veryfast` on Windows.
+  - **H.264 (`.mp4`)** using **Apple VideoToolbox (`h264_videotoolbox`)** on macOS (Intel & all Apple Silicon M-series Macs — Air, Base, Pro, Max, Ultra) with automatic `libx264` fallback on Windows or unsupported encoders.
 - **100% Offline** — Three.js is bundled locally inside `vendor/three.min.js`.
 - **Full Creative Controls** — Card Count (`3–12`), Radius, Width/Height, Camera Tilt, Camera Roll, Perspective (FOV), Motion (`Continuous Spin` / `Snap-to-Card` / `Pendulum`), 6 Easing Curves (`Smooth`, `Ease In-Out`, `Bounce`, `Elastic`, `Expo Snap`, `Linear`), 7 Frame Styles, Accent Color, Background (`Transparent Alpha` / `Dark` / `Green Screen` / `Blue Screen`), and Duration (`2–15s`).
 
@@ -36,7 +52,7 @@
    *(This copies the extension into `%APPDATA%\Adobe\CEP\extensions\com.nanucarousel.ppro` and enables `PlayerDebugMode=1`.)*
 3. Restart Premiere Pro / After Effects and open **`Window > Extensions > NanuCarousel 3D Studio`**.
 
-### macOS / MacBook (Intel & Apple Silicon M1–M4 Pro)
+### macOS / MacBook (All Macs — Intel & Apple Silicon M-Series)
 1. Install **FFmpeg** via Homebrew: `brew install ffmpeg`
 2. Clone the repository and run the installer script:
    ```bash

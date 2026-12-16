@@ -183,10 +183,40 @@
     return { tex: out, canvas: null, videoEl: null };
   }
 
+  function escHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  }
+
+  function fmtSec(s) {
+    return `${Math.max(0, Number(s) || 0).toFixed(1)}s`;
+  }
+
+  function getTrimBounds(card) {
+    const dur = Math.max(0.1, Number(card?.duration || card?.videoEl?.duration) || 0.1);
+    const start = Math.max(0, Math.min(dur - 0.1, Number(card?.trimStart) || 0));
+    const rawEnd = card?.trimEnd != null && Number.isFinite(Number(card.trimEnd)) ? Number(card.trimEnd) : dur;
+    const end = Math.max(Math.min(dur, start + 0.1), Math.min(dur, rawEnd));
+    return { start, end, span: Math.max(0.1, end - start), dur };
+  }
+
+  function isCardTrimmed(card) {
+    if (!card || !card.isVideo) return false;
+    const { start, end, dur } = getTrimBounds(card);
+    return start > 0.05 || end < dur - 0.05;
+  }
+
   function refreshVideoTextures() {
     for (const m of cardMeshes) {
       const ud = m.userData;
+      const c = ud.card;
       if (ud.videoEl && ud.canvas && ud.videoEl.readyState >= 2) {
+        if (state.playing && c && c.isVideo && !ud.videoEl.seeking) {
+          const { start, end } = getTrimBounds(c);
+          const cur = ud.videoEl.currentTime;
+          if (cur < start - 0.04 || cur >= end - 0.04) {
+            try { ud.videoEl.currentTime = start; } catch {}
+          }
+        }
         paintFramedMedia(ud.canvas, ud.videoEl, ud.videoEl.videoWidth, ud.videoEl.videoHeight, state.frame, state.accent);
         m.material.map.needsUpdate = true;
       }
@@ -196,8 +226,15 @@
   function syncVideoPlayback(playing) {
     for (const c of state.cards) {
       if (c.isVideo && c.videoEl) {
-        if (playing) c.videoEl.play().catch(() => {});
-        else c.videoEl.pause();
+        if (playing) {
+          const { start, end } = getTrimBounds(c);
+          if (c.videoEl.currentTime < start - 0.03 || c.videoEl.currentTime >= end - 0.04) {
+            try { c.videoEl.currentTime = start; } catch {}
+          }
+          c.videoEl.play().catch(() => {});
+        } else {
+          c.videoEl.pause();
+        }
       }
     }
   }
@@ -205,9 +242,11 @@
   function seekVideosTo(tSec) {
     const jobs = [];
     for (const c of state.cards) {
-      if (c.isVideo && c.videoEl && c.videoEl.duration > 0) {
+      if (c.isVideo && c.videoEl && (c.duration > 0 || c.videoEl.duration > 0)) {
         const v = c.videoEl;
-        const target = Math.max(0, Math.min(v.duration - 0.02, tSec % v.duration));
+        const { start, end, span } = getTrimBounds(c);
+        const offset = ((tSec % span) + span) % span;
+        const target = Math.max(start, Math.min(Math.max(start, end - 0.02), start + offset));
         if (Math.abs(v.currentTime - target) < 0.015) continue;
         jobs.push(new Promise((resolve) => {
           let done = false;
@@ -240,11 +279,29 @@
 
   function renderCardChips() {
     const row = $("cardList");
-    row.innerHTML = state.cards.map((c, idx) => `
+    row.innerHTML = state.cards.map((c, idx) => {
+      const shortName = escHtml(c.name.slice(0, 12));
+      const trimBadge = c.isVideo && isCardTrimmed(c)
+        ? `<span class="chip-trim">${c.trimStart.toFixed(1)}–${c.trimEnd.toFixed(1)}s</span>`
+        : "";
+      const trimBtn = c.isVideo
+        ? `<button data-trim="${idx}" title="Trim video (In / Out)">✂</button>`
+        : "";
+      return `
       <div class="media-chip">
-        <span>${c.isVideo ? "🎬 " : ""}${c.name.slice(0, 12)}</span>
+        <span>${c.isVideo ? "🎬 " : ""}${shortName}</span>
+        ${trimBadge}
+        ${trimBtn}
         <button data-rm="${idx}" title="Remove">×</button>
-      </div>`).join("");
+      </div>`;
+    }).join("");
+    row.querySelectorAll("[data-trim]").forEach((btn) => {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.trim);
+        const card = state.cards[i];
+        if (card && card.isVideo) openTrimModal({ mode: "edit", card });
+      };
+    });
     row.querySelectorAll("[data-rm]").forEach((btn) => {
       btn.onclick = () => {
         const i = Number(btn.dataset.rm);
@@ -273,7 +330,7 @@
       const built = makeRoundedCardTexture(srcCard, state.frame, state.accent);
       const mat = new THREE.MeshBasicMaterial({ map: built.tex, transparent: true, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(geo.clone(), mat);
-      mesh.userData = { index: i, baseAngle: (i / n) * Math.PI * 2, canvas: built.canvas, videoEl: built.videoEl };
+      mesh.userData = { index: i, baseAngle: (i / n) * Math.PI * 2, canvas: built.canvas, videoEl: built.videoEl, card: srcCard };
       carouselGroup.add(mesh);
       cardMeshes.push(mesh);
     }
@@ -551,24 +608,267 @@
     renderer.render(scene, camera);
   }
 
+  // ─── Video Trim (In / Out) Modal ───
+  const trimState = {
+    open: false,
+    mode: "add", // "add" | "edit"
+    card: null,
+    queue: [],
+    qIndex: 0,
+    qTotal: 0,
+    dur: 1,
+    inSec: 0,
+    outSec: 1,
+    wasPlaying: true,
+    draggingTrack: false,
+  };
+
+  function updateTrimUI() {
+    const dur = Math.max(0.1, trimState.dur);
+    const inPct = (trimState.inSec / dur) * 100;
+    const outPct = (trimState.outSec / dur) * 100;
+    $("trimSel").style.left = `${inPct}%`;
+    $("trimSel").style.width = `${Math.max(1, outPct - inPct)}%`;
+    $("trimStartRange").value = trimState.inSec.toFixed(2);
+    $("trimEndRange").value = trimState.outSec.toFixed(2);
+    $("trimStartNum").value = trimState.inSec.toFixed(1);
+    $("trimEndNum").value = trimState.outSec.toFixed(1);
+    $("trimLenLabel").textContent = `Selected: ${fmtSec(trimState.outSec - trimState.inSec)}`;
+    $("trimDurLabel").textContent = fmtSec(dur);
+    const tv = $("trimVideo");
+    const cur = Math.max(0, Math.min(dur, tv.currentTime || 0));
+    $("trimPlayhead").style.left = `${(cur / dur) * 100}%`;
+    $("trimCurLabel").textContent = fmtSec(cur);
+    $("trimPlayBtn").textContent = tv.paused ? "▶" : "⏸";
+  }
+
+  function seekTrimPreview(t) {
+    const tv = $("trimVideo");
+    const clamped = Math.max(0, Math.min(trimState.dur, t));
+    try { tv.currentTime = clamped; } catch {}
+    updateTrimUI();
+  }
+
+  function setTrimIn(val) {
+    const minSpan = Math.min(0.1, trimState.dur);
+    trimState.inSec = Math.max(0, Math.min(trimState.outSec - minSpan, Number(val) || 0));
+    seekTrimPreview(trimState.inSec);
+  }
+
+  function setTrimOut(val) {
+    const minSpan = Math.min(0.1, trimState.dur);
+    trimState.outSec = Math.min(trimState.dur, Math.max(trimState.inSec + minSpan, Number(val) || trimState.dur));
+    seekTrimPreview(Math.max(trimState.inSec, trimState.outSec - 0.02));
+  }
+
+  function closeTrimModal(restorePlayback) {
+    const tv = $("trimVideo");
+    trimState.open = false;
+    trimState.card = null;
+    try { tv.pause(); tv.removeAttribute("src"); tv.load(); } catch {}
+    $("trimModal").hidden = true;
+    if (restorePlayback) {
+      state.playing = trimState.wasPlaying;
+      syncVideoPlayback(state.playing);
+      $("playBtn").textContent = state.playing ? "⏸" : "▶";
+    }
+  }
+
+  function openTrimModal(opts) {
+    const tv = $("trimVideo");
+    if (!trimState.open) {
+      trimState.wasPlaying = state.playing;
+      state.playing = false;
+      syncVideoPlayback(false);
+      $("playBtn").textContent = "▶";
+    }
+    trimState.open = true;
+    trimState.mode = opts.mode;
+    trimState.card = opts.card;
+    const dur = Math.max(0.1, Number(opts.card.duration || opts.card.videoEl?.duration) || 0.1);
+    trimState.dur = dur;
+    trimState.inSec = opts.mode === "edit" ? getTrimBounds(opts.card).start : 0;
+    trimState.outSec = opts.mode === "edit" ? getTrimBounds(opts.card).end : dur;
+
+    $("trimTitle").textContent = opts.mode === "edit" ? "✂ Edit Video Trim" : "✂ Trim Video Before Adding";
+    $("trimFileName").textContent = opts.card.name;
+    $("trimSaveBtn").textContent = opts.mode === "edit" ? "Save Trim" : "Add to Carousel";
+    $("trimCancelBtn").textContent = opts.mode === "edit" ? "Cancel" : (trimState.queue.length > 0 ? "Skip" : "Cancel");
+    if (opts.mode === "add" && trimState.qTotal > 1) {
+      $("trimQueueBadge").hidden = false;
+      $("trimQueueBadge").textContent = `${trimState.qIndex} / ${trimState.qTotal}`;
+    } else {
+      $("trimQueueBadge").hidden = true;
+    }
+
+    const step = dur > 60 ? 0.1 : 0.05;
+    ["trimStartRange", "trimEndRange"].forEach((id) => {
+      $(id).min = "0";
+      $(id).max = dur.toFixed(2);
+      $(id).step = String(step);
+    });
+    ["trimStartNum", "trimEndNum"].forEach((id) => {
+      $(id).min = "0";
+      $(id).max = dur.toFixed(1);
+      $(id).step = "0.1";
+    });
+
+    tv.src = opts.card.objectUrl;
+    tv.muted = true;
+    tv.playsInline = true;
+    tv.onloadedmetadata = () => {
+      if (!trimState.open) return;
+      seekTrimPreview(trimState.inSec);
+      tv.play().catch(() => {});
+      updateTrimUI();
+    };
+    $("trimModal").hidden = false;
+    updateTrimUI();
+    tv.load();
+  }
+
+  function advanceTrimQueue(addedCountSoFar) {
+    if (trimState.queue.length > 0) {
+      const next = trimState.queue.shift();
+      trimState.qIndex++;
+      openTrimModal({ mode: "add", card: next });
+      return;
+    }
+    closeTrimModal(true);
+    if (addedCountSoFar > 0) {
+      state.count = Math.min(12, Math.max(3, state.cards.length));
+      $("c_count").value = state.count;
+      $("v_count").textContent = state.count;
+      renderCardChips();
+      rebuildCarousel();
+      syncVideoPlayback(state.playing);
+      toast(`Added ${addedCountSoFar} media item(s) to 3D Carousel!`);
+    }
+  }
+
+  let trimAddedInBatch = 0;
+  function commitPendingVideo(useFull) {
+    const card = trimState.card;
+    if (!card) return;
+    const tIn = useFull ? 0 : trimState.inSec;
+    const tOut = useFull ? trimState.dur : trimState.outSec;
+    if (trimState.mode === "edit") {
+      card.trimStart = tIn;
+      card.trimEnd = tOut;
+      try { card.videoEl.currentTime = tIn; } catch {}
+      closeTrimModal(true);
+      refreshVideoTextures();
+      renderCardChips();
+      toast(`Trim saved: ${fmtSec(tIn)} – ${fmtSec(tOut)}`);
+      return;
+    }
+    if (state.cards.every((c) => c.isDemo)) state.cards = [];
+    card.trimStart = tIn;
+    card.trimEnd = tOut;
+    card.videoEl.loop = true;
+    try { card.videoEl.currentTime = tIn; } catch {}
+    state.cards.push(card);
+    trimAddedInBatch++;
+    renderCardChips();
+    rebuildCarousel();
+    advanceTrimQueue(trimAddedInBatch);
+  }
+
+  function skipPendingVideo() {
+    if (trimState.mode === "edit") {
+      closeTrimModal(true);
+      return;
+    }
+    cleanupCard(trimState.card);
+    advanceTrimQueue(trimAddedInBatch);
+  }
+
+  // Keep preview looping tightly inside [inSec, outSec] while modal is open
+  $("trimVideo").addEventListener("timeupdate", () => {
+    if (!trimState.open) return;
+    const tv = $("trimVideo");
+    if (!tv.paused && !tv.seeking && tv.currentTime >= trimState.outSec - 0.03) {
+      try { tv.currentTime = trimState.inSec; } catch {}
+    }
+    updateTrimUI();
+  });
+  $("trimVideo").addEventListener("play", updateTrimUI);
+  $("trimVideo").addEventListener("pause", updateTrimUI);
+  $("trimPlayBtn").onclick = () => {
+    const tv = $("trimVideo");
+    if (tv.paused) {
+      if (tv.currentTime < trimState.inSec || tv.currentTime >= trimState.outSec - 0.05) {
+        try { tv.currentTime = trimState.inSec; } catch {}
+      }
+      tv.play().catch(() => {});
+    } else {
+      tv.pause();
+    }
+    updateTrimUI();
+  };
+  $("trimReplayBtn").onclick = () => {
+    const tv = $("trimVideo");
+    try { tv.currentTime = trimState.inSec; } catch {}
+    tv.play().catch(() => {});
+    updateTrimUI();
+  };
+  $("trimSetInBtn").onclick = () => setTrimIn($("trimVideo").currentTime);
+  $("trimSetOutBtn").onclick = () => setTrimOut($("trimVideo").currentTime);
+  $("trimStartRange").oninput = (e) => setTrimIn(e.target.value);
+  $("trimEndRange").oninput = (e) => setTrimOut(e.target.value);
+  $("trimStartNum").onchange = (e) => setTrimIn(e.target.value);
+  $("trimEndNum").onchange = (e) => setTrimOut(e.target.value);
+  $("trimSaveBtn").onclick = () => commitPendingVideo(false);
+  $("trimFullBtn").onclick = () => commitPendingVideo(true);
+  $("trimCancelBtn").onclick = skipPendingVideo;
+  $("trimCloseBtn").onclick = skipPendingVideo;
+
+  function scrubTrackEvent(e) {
+    const rect = $("trimTrack").getBoundingClientRect();
+    if (!rect.width) return;
+    const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    seekTrimPreview(frac * trimState.dur);
+  }
+  $("trimTrack").addEventListener("pointerdown", (e) => {
+    trimState.draggingTrack = true;
+    scrubTrackEvent(e);
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (trimState.draggingTrack && trimState.open) scrubTrackEvent(e);
+  });
+  window.addEventListener("pointerup", () => { trimState.draggingTrack = false; });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && trimState.open) skipPendingVideo();
+  });
+
   function loadFiles(files) {
     const list = Array.from(files || []).filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/") || /\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
     if (!list.length) return toast("Select Images (PNG/JPG/WebP) or Videos (MP4/WebM/MOV).");
-    const hadOnlyDemo = state.cards.every((c) => c.isDemo);
-    let added = 0, settled = 0;
-    const finishOne = (ok) => {
-      if (ok) added++;
+    const pendingVids = [];
+    let addedImgs = 0, settled = 0;
+
+    const finishOne = () => {
       settled++;
-      if (settled === list.length && added > 0) {
+      if (settled !== list.length) return;
+      if (addedImgs > 0) {
         state.count = Math.min(12, Math.max(3, state.cards.length));
         $("c_count").value = state.count;
         $("v_count").textContent = state.count;
         renderCardChips();
         rebuildCarousel();
         syncVideoPlayback(state.playing);
-        toast(`Added ${added} media item(s) to 3D Carousel!`);
+      }
+      if (pendingVids.length > 0) {
+        trimAddedInBatch = addedImgs;
+        trimState.queue = pendingVids.slice(1);
+        trimState.qIndex = 1;
+        trimState.qTotal = pendingVids.length;
+        openTrimModal({ mode: "add", card: pendingVids[0] });
+      } else if (addedImgs > 0) {
+        toast(`Added ${addedImgs} image(s) to 3D Carousel!`);
       }
     };
+
     list.forEach((file) => {
       const isVid = file.type.startsWith("video/") || /\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name);
       const url = URL.createObjectURL(file);
@@ -583,10 +883,12 @@
         const ready = () => {
           if (resolved) return;
           resolved = true;
-          if (hadOnlyDemo && added === 0) state.cards = [];
-          state.cards.push({ name: file.name, isVideo: true, videoEl: video, objectUrl: url, isDemo: false });
-          video.play().catch(() => {});
-          finishOne(true);
+          const dur = Math.max(0.1, Number(video.duration) || 0.1);
+          pendingVids.push({
+            name: file.name, isVideo: true, videoEl: video, objectUrl: url,
+            isDemo: false, duration: dur, trimStart: 0, trimEnd: dur,
+          });
+          finishOne();
         };
         video.addEventListener("loadeddata", ready, { once: true });
         video.addEventListener("error", () => {
@@ -594,7 +896,7 @@
             resolved = true;
             try { URL.revokeObjectURL(url); } catch {}
             toast(`Could not decode video: ${file.name}`);
-            finishOne(false);
+            finishOne();
           }
         }, { once: true });
         video.load();
@@ -604,14 +906,15 @@
           const tex = new THREE.Texture(img);
           tex.needsUpdate = true;
           tex.encoding = THREE.sRGBEncoding;
-          if (hadOnlyDemo && added === 0) state.cards = [];
+          if (state.cards.every((c) => c.isDemo)) state.cards = [];
           state.cards.push({ name: file.name, tex, isVideo: false, objectUrl: url, isDemo: false });
-          finishOne(true);
+          addedImgs++;
+          finishOne();
         };
         img.onerror = () => {
           try { URL.revokeObjectURL(url); } catch {}
           toast(`Could not load image: ${file.name}`);
-          finishOne(false);
+          finishOne();
         };
         img.src = url;
       }
@@ -643,7 +946,13 @@
         const { spawn, execFileSync } = require("child_process");
 
         function findFfmpeg() {
-          const candidates = ["ffmpeg", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"];
+          const candidates = [
+            "ffmpeg",
+            "/opt/homebrew/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/opt/local/bin/ffmpeg",
+            path.join(os.homedir(), "homebrew", "bin", "ffmpeg"),
+          ];
           try {
             const wgBase = path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Packages");
             if (wgBase && fs.existsSync(wgBase)) {
@@ -664,7 +973,7 @@
               return c;
             } catch {}
           }
-          return "ffmpeg";
+          return null;
         }
 
         function hasEncoder(ff, name) {
@@ -678,73 +987,89 @@
 
         const ff = findFfmpeg();
         const isMac = process.platform === "darwin";
+        if (!ff) {
+          throw new Error(isMac ? "FFmpeg not found. Install via Terminal: brew install ffmpeg" : "FFmpeg not found. Install via PowerShell: winget install Gyan.FFmpeg");
+        }
         const isAlpha = state.bg === "transparent";
         const ext = isAlpha ? ".mov" : ".mp4";
         const outDir = path.join(os.homedir(), isMac ? "Movies" : "Videos", "NanuCarousel");
         fs.mkdirSync(outDir, { recursive: true });
         const outFile = path.join(outDir, `NanuCarousel_${state.preset}_${Date.now()}${ext}`);
 
-        // Pick fastest Premiere-compatible encoder (Apple M4 Media Engine on Mac, fast multi-thread on Windows)
-        let encArgs;
-        if (isAlpha) {
-          encArgs = ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-qscale:v", "11", "-alpha_bits", "8", "-threads", "0"];
-        } else {
-          if (isMac && hasEncoder(ff, "h264_videotoolbox")) {
-            encArgs = ["-c:v", "h264_videotoolbox", "-b:v", "14M", "-pix_fmt", "yuv420p"];
-          } else {
-            encArgs = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-threads", "0"];
-          }
-        }
-
-        // TURBO Direct Raw RGBA Pipe: 0 PNG encode, 0 Base64, 0 temp files, parallel render + encode!
-        const args = [
-          "-y", "-v", "error",
-          "-f", "rawvideo", "-pix_fmt", "rgba",
-          "-s", `${rw}x${rh}`, "-r", String(fps),
-          "-i", "pipe:0",
-          "-vf", "vflip",
-          ...encArgs,
-          "-movflags", "+faststart",
-          outFile,
-        ];
-
-        const proc = spawn(ff, args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
-        let ffErr = "";
-        proc.stderr.on("data", (d) => { ffErr += d.toString(); });
-        const closed = new Promise((resolve, reject) => {
-          proc.on("error", reject);
-          proc.on("close", (code) => code === 0 ? resolve() : reject(new Error(ffErr.trim().slice(-300) || `ffmpeg exited ${code}`)));
-        });
+        const x264Args = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-threads", "0"];
+        const encCandidates = isAlpha
+          ? [["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-qscale:v", "11", "-alpha_bits", "8", "-threads", "0"]]
+          : (isMac && hasEncoder(ff, "h264_videotoolbox"))
+            ? [["-c:v", "h264_videotoolbox", "-b:v", "14M", "-pix_fmt", "yuv420p"], x264Args]
+            : [x264Args];
 
         const gl = renderer.getContext();
         const px = new Uint8Array(rw * rh * 4);
         const hasVid = state.cards.some((c) => c.isVideo && c.videoEl);
 
         const t0 = performance.now();
-        for (let i = 0; i < totalFrames; i++) {
-          state.t = (i / totalFrames) * state.duration;
-          if (hasVid) {
-            await seekVideosTo(state.t);
-            refreshVideoTextures();
-          }
-          updateCarouselPose();
-          renderer.render(scene, camera);
-          gl.readPixels(0, 0, rw, rh, gl.RGBA, gl.UNSIGNED_BYTE, px);
-          if (!proc.stdin.write(Buffer.from(px.buffer, px.byteOffset, px.byteLength))) {
-            await new Promise((r) => proc.stdin.once("drain", r));
-          }
-          if (i % 6 === 0) {
-            btn.textContent = `Turbo ${Math.round(((i + 1) / totalFrames) * 100)}%…`;
-            await new Promise((r) => setTimeout(r, 0));
+        let lastErr = null;
+        for (let ei = 0; ei < encCandidates.length; ei++) {
+          const encArgs = encCandidates[ei];
+          const args = [
+            "-y", "-v", "error",
+            "-f", "rawvideo", "-pix_fmt", "rgba",
+            "-s", `${rw}x${rh}`, "-r", String(fps),
+            "-i", "pipe:0",
+            "-vf", "vflip",
+            ...encArgs,
+            "-movflags", "+faststart",
+            outFile,
+          ];
+          const proc = spawn(ff, args, { windowsHide: true, stdio: ["pipe", "ignore", "pipe"] });
+          let ffErr = "";
+          proc.stderr.on("data", (d) => { ffErr += d.toString(); });
+          const closed = new Promise((resolve, reject) => {
+            proc.on("error", reject);
+            proc.on("close", (code) => code === 0 ? resolve() : reject(new Error(ffErr.trim().slice(-300) || `ffmpeg exited ${code}`)));
+          });
+
+          try {
+            let pipeFailed = false;
+            proc.on("error", () => { pipeFailed = true; });
+            proc.stdin.on("error", () => { pipeFailed = true; });
+            for (let i = 0; i < totalFrames; i++) {
+              if (pipeFailed) break;
+              state.t = (i / totalFrames) * state.duration;
+              if (hasVid) {
+                await seekVideosTo(state.t);
+                refreshVideoTextures();
+              }
+              updateCarouselPose();
+              renderer.render(scene, camera);
+              gl.readPixels(0, 0, rw, rh, gl.RGBA, gl.UNSIGNED_BYTE, px);
+              if (!proc.stdin.destroyed && !pipeFailed) {
+                if (!proc.stdin.write(Buffer.from(px.buffer, px.byteOffset, px.byteLength))) {
+                  await new Promise((r) => proc.stdin.once("drain", r));
+                }
+              }
+              if (i % 6 === 0) {
+                btn.textContent = `Turbo ${Math.round(((i + 1) / totalFrames) * 100)}%…`;
+                await new Promise((r) => setTimeout(r, 0));
+              }
+            }
+            btn.textContent = ei > 0 ? "Fallback Finalizing…" : "Finalizing…";
+            if (!proc.stdin.destroyed) proc.stdin.end();
+            await closed;
+            lastErr = null;
+            break;
+          } catch (encErr) {
+            lastErr = encErr;
+            if (ei + 1 < encCandidates.length) {
+              btn.textContent = "Retrying (x264)…";
+              continue;
+            }
           }
         }
-        btn.textContent = "Finalizing…";
-        proc.stdin.end();
-        await closed;
+        if (lastErr) throw lastErr;
         const secs = ((performance.now() - t0) / 1000).toFixed(1);
 
-        const escaped = outFile.replace(/\\/g, "\\\\");
-        const resRaw = await host.evalScript(`nc_insertMedia("${escaped}")`);
+        const resRaw = await host.evalScript(`nc_insertMedia(${JSON.stringify(outFile)})`);
         const res = JSON.parse(resRaw || "{}");
         toast(`${res.msg || "Inserted!"} (${secs}s)`);
       } else {
