@@ -35,11 +35,12 @@ Put **`com.nanucarousel.ppro`** inside:
 
 ---
 
-## Live 3D Motion Demo
+## Live 3D Motion Demo (16:9 Long Video + 9:16 Reels / Shorts)
 
 ![NanuCarousel 3D Studio Motion Demo](./assets/demo.gif)
 
 > **▶ Watch crisp HD motion demo:** [Download / View `demo.mp4`](./assets/demo.mp4)
+> *(Shows both **16:9 YouTube talking-head** and **9:16 Reels/Shorts** simulated composite edits with transparent-alpha NanuCarousel 3D overlays.)*
 
 <details>
 <summary><b>📸 View Adobe Premiere Pro / After Effects Panel UI (with Video Trim Badge)</b></summary>
