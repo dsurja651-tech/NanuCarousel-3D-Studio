@@ -10,6 +10,31 @@
 
 ---
 
+## ⬇ Download Ready-to-Install ZIP (Windows & macOS)
+
+| Platform | Direct Download | What's Inside |
+| :--- | :--- | :--- |
+| **🪟 Windows (10 / 11)** | [![Download Windows ZIP](https://img.shields.io/badge/Download-Windows%20ZIP%20(v1.1.0)-0284C7?style=for-the-badge)](https://github.com/dsurja651-tech/NanuCarousel-3D-Studio/releases/download/v1.1.0/NanuCarousel3D-v1.1.0-Windows.zip) | `com.nanucarousel.ppro/` + `Install-Windows.bat` + `README-WINDOWS.txt` |
+| **🍎 macOS / MacBook (All Macs — Intel & M-Series)** | [![Download macOS ZIP](https://img.shields.io/badge/Download-macOS%20ZIP%20(v1.1.0)-10B981?style=for-the-badge)](https://github.com/dsurja651-tech/NanuCarousel-3D-Studio/releases/download/v1.1.0/NanuCarousel3D-v1.1.0-macOS.zip) | `com.nanucarousel.ppro/` + `Install-Mac.command` + `README-MAC.txt` |
+
+### 🪟 Windows — Quick Folder Path
+Put **`com.nanucarousel.ppro`** inside:
+```text
+%APPDATA%\Adobe\CEP\extensions\com.nanucarousel.ppro
+```
+*(Or simply unzip and double-click **`Install-Windows.bat`** — full steps in `README-WINDOWS.txt` and [INSTALL.md](./INSTALL.md).)*
+
+### 🍎 macOS / MacBook — Quick Folder Path
+Put **`com.nanucarousel.ppro`** inside:
+```text
+~/Library/Application Support/Adobe/CEP/extensions/com.nanucarousel.ppro
+```
+*(Or unzip and run `bash ./scripts/install-mac.sh` in Terminal — full steps in `README-MAC.txt` and [INSTALL.md](./INSTALL.md).)*
+
+> Browse all releases: **[GitHub Releases (v1.1.0)](https://github.com/dsurja651-tech/NanuCarousel-3D-Studio/releases/tag/v1.1.0)** • Full manual guide: **[INSTALL.md](./INSTALL.md)**
+
+---
+
 ## Live 3D Motion Demo
 
 ![NanuCarousel 3D Studio Motion Demo](./assets/demo.gif)
