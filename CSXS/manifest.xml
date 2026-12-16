@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- NanuCarousel 3D Studio | Copyright (c) 2026 Nanu Panda (@dsurja651-tech). All rights reserved. -->
+<ExtensionManifest
+    Version="11.0"
+    ExtensionBundleId="com.nanucarousel.ppro"
+    ExtensionBundleVersion="1.0.0"
+    ExtensionBundleName="NanuCarousel 3D"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList>
+    <Extension Id="com.nanucarousel.ppro.panel" Version="1.0.0" />
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="PPRO" Version="[14.0,99.9]" />
+      <Host Name="AEFT" Version="[17.0,99.9]" />
+    </HostList>
+    <LocaleList>
+      <Locale Code="All" />
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="9.0" />
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.nanucarousel.ppro.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <ScriptPath>./jsx/Premiere.jsx</ScriptPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+            <Parameter>--allow-file-access</Parameter>
+            <Parameter>--allow-file-access-from-files</Parameter>
+            <Parameter>--disable-direct-composition</Parameter>
+            <Parameter>--disable-gpu-compositing</Parameter>
+            <Parameter>--enable-webgl</Parameter>
+            <Parameter>--ignore-gpu-blocklist</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>NanuCarousel 3D Studio</Menu>
+          <Geometry>
+            <Size>
+              <Height>820</Height>
+              <Width>470</Width>
+            </Size>
+            <MinSize>
+              <Height>520</Height>
+              <Width>360</Width>
+            </MinSize>
+            <MaxSize>
+              <Height>1600</Height>
+              <Width>1200</Width>
+            </MaxSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

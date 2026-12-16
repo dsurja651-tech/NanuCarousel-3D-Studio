@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- NanuCarousel 3D Studio | Copyright (c) 2026 Nanu Panda (@dsurja651-tech). All rights reserved. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NanuCarousel 3D Studio — 100 Pro Variants</title>
+  <link rel="stylesheet" href="./styles.css?v=5">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">N</div>
+        <div>
+          <b>NanuCarousel 3D Studio</b>
+          <small>100 Pro 3D Carousel Variants • By Nanu Panda</small>
+        </div>
+      </div>
+      <span class="badge" id="hostBadge">Loading…</span>
+    </header>
+
+    <div class="vp-wrap">
+      <div id="viewport" class="checker"></div>
+      <div class="vp-active" id="activePresetName">Classic Orbit Ring</div>
+      <div class="vp-hint">Drag to Orbit • Drop Images or Videos</div>
+      <div class="transport">
+        <button class="icon-btn" id="playBtn" title="Play / Pause">⏸</button>
+        <input type="range" id="scrubber" min="0" max="1" step="0.001" value="0">
+        <span id="timeLabel">0.0s / 5s</span>
+        <button class="icon-btn" id="resetCamBtn" title="Reset Camera">↺</button>
+      </div>
+    </div>
+
+    <main class="controls">
+      <section class="sec">
+        <div class="sec-title">
+          <span>Cards (Images &amp; Videos)</span>
+          <button class="chip" id="addCardsBtn">+ Add Images / Videos</button>
+          <input type="file" id="cardFiles" accept="image/*,video/*" multiple hidden>
+        </div>
+        <div class="media-row" id="cardList"></div>
+      </section>
+
+      <section class="sec pro-sec">
+        <div class="sec-title">
+          <span style="color:#fde047;">🌍 World Pro Editors Playlist</span>
+          <span class="pro-badge">15 Signature Styles</span>
+        </div>
+        <div class="pro-row" id="proPlaylistRow"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-title">
+          <span>Pro 3D Presets Library</span>
+          <span id="presetCount" style="color:#c4b5fd;font-weight:700;">100 / 100 variants</span>
+        </div>
+        <div class="search-bar">
+          <input type="text" id="presetSearch" placeholder="Search 100 presets (e.g. coverflow, sphere, tunnel, bounce, gold…)">
+          <button class="chip" id="randPresetBtn">🎲 Random</button>
+        </div>
+        <div class="cat-row" id="catRow"></div>
+        <div class="preset-grid" id="presetRow"></div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-title"><span>3D Geometry &amp; Camera</span></div>
+        <div class="grid2">
+          <div class="ctrl"><label>Card Count <b id="v_count">6</b></label><input id="c_count" type="range" min="3" max="12" step="1"></div>
+          <div class="ctrl"><label>Radius <b id="v_radius">4.4</b></label><input id="c_radius" type="range" min="2.2" max="7.5" step="0.1"></div>
+          <div class="ctrl"><label>Card Width <b id="v_cardW">1.85</b></label><input id="c_cardW" type="range" min="1.0" max="3.2" step="0.05"></div>
+          <div class="ctrl"><label>Card Height <b id="v_cardH">2.55</b></label><input id="c_cardH" type="range" min="1.0" max="3.8" step="0.05"></div>
+          <div class="ctrl"><label>Camera Tilt <b id="v_pitch">12°</b></label><input id="c_pitch" type="range" min="-25" max="45" step="1"></div>
+          <div class="ctrl"><label>Camera Roll <b id="v_roll">0°</b></label><input id="c_roll" type="range" min="-30" max="30" step="1"></div>
+          <div class="ctrl" style="grid-column:1 / -1;"><label>Perspective <b id="v_fov">46°</b></label><input id="c_fov" type="range" min="28" max="75" step="1"></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-title"><span>Animation &amp; Style</span></div>
+        <div class="grid2">
+          <div class="ctrl"><label>Motion</label>
+            <select id="c_anim">
+              <option value="spin">Continuous Spin</option>
+              <option value="snap">Snap-to-Card</option>
+              <option value="pendulum">Pendulum Swing</option>
+            </select>
+          </div>
+          <div class="ctrl"><label>Easing</label>
+            <select id="c_ease">
+              <option value="smooth">Smooth</option>
+              <option value="easeInOut">Ease In-Out</option>
+              <option value="bounce">Bounce</option>
+              <option value="elastic">Elastic</option>
+              <option value="expo">Expo Snap</option>
+              <option value="linear">Linear</option>
+            </select>
+          </div>
+          <div class="ctrl"><label>Frame Style</label>
+            <select id="c_frame">
+              <option value="neon">Neon Border</option>
+              <option value="gold">Gold Rim</option>
+              <option value="cyber">Cyber Dash</option>
+              <option value="glass">Glass Frost</option>
+              <option value="cinema">Cinema Edge</option>
+              <option value="clean">Clean Rounded</option>
+              <option value="minimal">Minimal Sharp</option>
+            </select>
+          </div>
+          <div class="ctrl"><label>Accent Color</label><input id="c_accent" type="color" value="#8b5cf6"></div>
+          <div class="ctrl"><label>Background</label>
+            <select id="c_bg">
+              <option value="transparent">Transparent (Alpha)</option>
+              <option value="dark">Dark Studio</option>
+              <option value="green">Green Screen</option>
+              <option value="blue">Blue Screen</option>
+            </select>
+          </div>
+          <div class="ctrl"><label>Export Size</label>
+            <select id="c_res">
+              <option value="1080x1920">1080×1920 (Reel 9:16)</option>
+              <option value="1920x1080">1920×1080 (HD 16:9)</option>
+              <option value="1080x1080">1080×1080 (Square)</option>
+            </select>
+          </div>
+          <div class="ctrl" style="grid-column:1 / -1;"><label>Duration <b id="v_duration">5s</b></label><input id="c_duration" type="range" min="2" max="15" step="1"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <button class="btn primary" id="insertBtn">🎬 Insert to Timeline</button>
+      <button class="btn sec" id="exportBtn">⬇ Export Video</button>
+    </footer>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="./vendor/three.min.js"></script>
+  <script src="./js/cep.js"></script>
+  <script src="./js/presets.js?v=4"></script>
+  <script src="./js/app.js?v=6"></script>
+</body>
+</html>
